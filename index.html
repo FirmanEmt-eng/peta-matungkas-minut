@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+        
+        <style>
+        :root {
+            --bg-color: #03122f;
+            --card-bg: #092654;
+            --text-main: #ffffff;
+            --accent: #00d2ff;
+        }
+        
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: var(--bg-color); }
+        ::-webkit-scrollbar-thumb { background: #1a428a; border-radius: 5px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+        html, body {
+            height: auto !important; 
+            min-height: 100vh;
+            overflow-x: hidden;
+            overflow-y: auto !important;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 30px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            scroll-behavior: smooth;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            width: 100%;
+            animation: fadeInDown 0.8s ease-out;
+        }
+        .header h1 {
+            color: var(--text-main);
+            margin: 0;
+            font-size: 36px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 0 2px 15px rgba(0, 210, 255, 0.5);
+        }
+        .header h2 {
+            color: var(--accent);
+            margin: 10px 0 0 0;
+            font-size: 20px;
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+        
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+            width: 100%;
+            max-width: 1200px;
+            margin-bottom: 40px;
+            animation: fadeInUp 1s ease-out;
+        }
+        
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+            border: 1px solid #1a428a;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 4px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.5s ease;
+        }
+        .card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 30px rgba(0, 210, 255, 0.15);
+            border-color: var(--accent);
+        }
+        .card:hover::before { transform: translateX(100%); }
+        .card h3 {
+            color: var(--accent);
+            margin-top: 0;
+            border-bottom: 1px solid rgba(26, 66, 138, 0.5);
+            padding-bottom: 15px;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .card p {
+            line-height: 1.6;
+            color: #d1e0ff;
+            font-size: 14px;
+            margin-bottom: 0;
+        }
+        
+        .map-wrapper {
+            width: 100%;
+            max-width: 1200px;
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 16px;
+            border: 1px solid #1a428a;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            animation: fadeIn 1.2s ease-in;
+            margin-bottom: 40px;
+        }
+        #map {
+            width: 100%;
+            height: 600px;
+            border-radius: 10px;
+            z-index: 1; 
+            border: 2px solid #051b42;
+        }
+        
+        #info-panel {
+            background-color: #051b42;
+            padding: 25px;
+            border-radius: 10px;
+            border-left: 5px solid var(--accent);
+            min-height: 100px;
+            transition: all 0.4s ease;
+            position: relative;
+        }
+        #info-panel:hover {
+            background-color: #072356;
+            box-shadow: inset 4px 0 0 var(--text-main);
+        }
+        #info-panel h4 {
+            margin: 0 0 15px 0;
+            color: var(--accent);
+            font-size: 18px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        #info-panel p, #info-content {
+            margin: 0;
+            color: #d1e0ff;
+            line-height: 1.7;
+            font-size: 15px;
+        }
+
+        .footer-card {
+            width: 100%;
+            max-width: 1200px;
+            background: linear-gradient(135deg, #092654, #051b42);
+            border-radius: 12px;
+            padding: 25px;
+            box-sizing: border-box;
+            border: 1px solid var(--accent);
+            box-shadow: 0 10px 30px rgba(0, 210, 255, 0.1);
+            animation: fadeInUp 1.5s ease-out;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        .footer-card h3 {
+            color: var(--text-main);
+            margin: 0 0 15px 0;
+            font-size: 20px;
+            letter-spacing: 1px;
+        }
+        .footer-details {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .badge {
+            background-color: rgba(0, 210, 255, 0.1);
+            color: var(--accent);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            border: 1px solid rgba(0, 210, 255, 0.3);
+            transition: all 0.3s ease;
+        }
+        .badge:hover {
+            background-color: var(--accent);
+            color: var(--bg-color);
+            transform: scale(1.05);
+        }
+
+        .leaflet-control-locate {
+            background-color: white;
+            border-radius: 8px !important;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4) !important;
+            cursor: pointer;
+            width: 40px !important;
+            height: 40px !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+        }
+        .leaflet-control-locate:hover { 
+            background-color: var(--accent) !important; 
+            transform: scale(1.15) rotate(5deg);
+        }
+        .leaflet-control-locate i { 
+            color: #333; 
+            font-size: 20px; 
+            transition: color 0.3s ease;
+        }
+        .leaflet-control-locate:hover i { color: white; }
+        
+        .leaflet-control-layers-expanded {
+            background-color: rgba(9, 38, 84, 0.95) !important;
+            color: var(--text-main) !important;
+            border: 1px solid var(--accent) !important;
+            border-radius: 10px !important;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.6) !important;
+            padding: 15px !important;
+        }
+        .leaflet-control-layers-toggle {
+            background-color: white;
+            border-radius: 8px !important;
+            width: 40px !important;
+            height: 40px !important;
+            transition: transform 0.3s ease;
+        }
+        .leaflet-control-layers-toggle:hover { transform: scale(1.1); }
+
+        .leaflet-routing-container {
+            background-color: rgba(9, 38, 84, 0.95) !important;
+            color: white !important;
+            border: 1px solid var(--accent) !important;
+            border-radius: 10px !important;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.6) !important;
+            backdrop-filter: blur(10px);
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        .leaflet-routing-alt h2 { color: var(--accent) !important; }
+        .leaflet-routing-alt table { color: #d1e0ff !important; }
+        .leaflet-routing-alt tr:hover { background-color: rgba(0, 210, 255, 0.2) !important; }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-40px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        </style>
+        <title>Peta Interaktif Desa Matungkas</title>
+    </head>
+    <body>
+        <div class="header">
+            <h1>Sistem Informasi Geospasial</h1>
+            <h2>Peta Tematik Desa Matungkas - Minahasa Utara</h2>
+        </div>
+
+        <div class="grid-container">
+            <div class="card">
+                <h3><i class="fas fa-map-marker-alt"></i> Profil Wilayah</h3>
+                <p>
+                    1. Terletak di Kecamatan Dimembe, Kabupaten Minahasa Utara, Provinsi Sulawesi Utara.<br>
+                    2. Didominasi topografi perbukitan hijau yang sejuk.<br>
+                    3. Berpotensi tinggi untuk sektor pertanian dan pemukiman terpadu jangka panjang.
+                </p>
+            </div>
+            <div class="card">
+                <h3><i class="fas fa-chart-area"></i> Karakteristik Desa</h3>
+                <p>
+                    1. Lanskap alam dipertahankan dengan aksesibilitas yang terus diupdate.<br>
+                    2. Dekat dengan pusat pemerintahan Airmadidi.<br>
+                    3. Tata ruang menggabungkan area residensial di jalan utama dan lahan perkebunan di luar desa.
+                </p>
+            </div>
+            <div class="card">
+                <h3><i class="fas fa-layer-group"></i> Fitur Peta Cerdas</h3>
+                <p>
+                    1. Multi-Layer Authority: Ganti peta satelit sesuka hati.<br>
+                    2. Real Time Tracking (📍): Lacak GPS langsung di layar.<br>
+                    3. Auto-Routing: Buat jalur otomatis ke Matungkas plus estimasi waktu tempuh.<br>
+                    4. Ekstraksi Poligon: Klik area merah untuk narik data koordinat dan wilayah.
+                </p>
+            </div>
+        </div>
+
+        <div class="map-wrapper">
+            <h3 style="margin:0; color: var(--accent); font-size: 22px; text-transform: uppercase; letter-spacing: 1px;"><i class="fas fa-globe-asia"></i> Area Pemetaan Interaktif</h3>
+            <div id="map"></div>
+            
+            <div id="info-panel">
+                <h4><i class="fas fa-info-circle"></i> Ekstraksi Data Spasial & Rute</h4>
+                <div id="info-content">Arahkan kursor atau klik pada area poligon merah di dalam peta untuk merender detail atribut administratif, atau gunakan tombol lacak lokasi untuk navigasi.</div>
+            </div>
+        </div>
+
+        <div class="footer-card">
+            <h3>Development & Architect</h3>
+            <div class="footer-details">
+                <span class="badge"><i class="fas fa-user"></i> Firman Emanuel Manibuy Tehamen</span>
+                <span class="badge"><i class="fas fa-id-card"></i> NIM: 241011060034</span>
+                <span class="badge"><i class="fas fa-graduation-cap"></i> Program Studi Sistem Informasi</span>
+                <span class="badge"><i class="fas fa-users"></i> Kelas: B</span>
+            </div>
+        </div>
+
+        <script src="js/leaflet.js"></script>
+        <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+        <script src="data/Matungkas_MinahasaUtara_4.js"></script>
+        <script>
+        
+        var map = L.map('map', {
+            zoomControl: true, 
+            maxZoom: 28, 
+            minZoom: 1
+        }).fitBounds([[1.4056730841933873,124.88426869276621],[1.5434306243653306,125.08997813428067]]);
+        
+        map.attributionControl.setPrefix('Tugas SIG Kelas B &middot; <a href="https://leafletjs.com">Leaflet</a>');
+
+        var osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap'
+        });
+
+        var googleSat = L.tileLayer('http://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+            maxZoom: 20,
+            attribution: '© Google'
+        });
+        
+        var googleHybrid = L.tileLayer('http://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+            maxZoom: 20,
+            attribution: '© Google'
+        });
+
+        googleHybrid.addTo(map);
+
+        function styleMatungkas() {
+            return {
+                opacity: 1,
+                color: 'rgba(255,255,255,1.0)', 
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 0.45, 
+                fillColor: 'rgba(227,26,28,1.0)', 
+                interactive: true,
+            }
+        }
+
+        // Pengaman ekstraksi data biar nggak crash kalau kosong
+        function onFeatureClick(e) {
+            var props = e.target.feature.properties || {};
+            var infoBox = document.getElementById('info-content');
+            
+            var lat = e.latlng.lat.toFixed(5);
+            var lng = e.latlng.lng.toFixed(5);
+            
+            var dynamicProps = '';
+            var hasData = false;
+            
+            for (var key in props) {
+                hasData = true;
+                dynamicProps += `<div><strong style="color:var(--accent);">${key}:</strong> <span style="color:white;">${props[key] || '-'}</span></div>`;
+            }
+            
+            if (!hasData) {
+                 dynamicProps = `<div><em style="color:#ffcc00;">Atribut data tidak tersedia di layer ini.</em></div>`;
+            }
+
+            var detailHTML = `
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 10px;">
+                    ${dynamicProps}
+                    <div><strong style="color:var(--accent);">Latitude:</strong> <span style="color:white;">${lat}</span></div>
+                    <div><strong style="color:var(--accent);">Longitude:</strong> <span style="color:white;">${lng}</span></div>
+                </div>
+                <div style="border-top: 1px solid rgba(0, 210, 255, 0.3); padding-top: 10px;">
+                    <em style="color:#00d2ff; font-size:0.9em;"><i class="fas fa-check-circle"></i> Query koordinat dan atribut dieksekusi.</em>
+                </div>
+            `;
+            
+            infoBox.style.opacity = 0;
+            setTimeout(function() {
+                infoBox.innerHTML = detailHTML;
+                infoBox.style.opacity = 1;
+            }, 250);
+            
+            var layer = e.target;
+            layer.setStyle({
+                weight: 4,
+                color: '#00d2ff',
+                dashArray: '',
+                fillOpacity: 0.7
+            });
+            if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) {
+                layer.bringToFront();
+            }
+        }
+
+        function resetHighlight(e) {
+            matungkasLayer.resetStyle(e.target);
+            var infoBox = document.getElementById('info-content');
+            infoBox.style.opacity = 0;
+            setTimeout(function() {
+                infoBox.innerHTML = 'Arahkan kursor atau klik pada area poligon merah di dalam peta untuk merender detail atribut administratif, atau gunakan tombol lacak lokasi untuk navigasi.';
+                infoBox.style.opacity = 1;
+            }, 250);
+        }
+
+        var matungkasLayer = new L.geoJson(json_Matungkas_MinahasaUtara_4, {
+            style: styleMatungkas,
+            onEachFeature: function(feature, layer) {
+                layer.on({
+                    click: onFeatureClick,
+                    mouseout: resetHighlight 
+                });
+            }
+        }).addTo(map);
+
+        var baseMaps = {
+            "Citra Satelit Hybrid": googleHybrid,
+            "Citra Satelit Murni": googleSat,
+            "Peta Jalan OSM": osmLayer
+        };
+
+        var overlayMaps = {
+            "Poligon Batas Matungkas": matungkasLayer
+        };
+
+        L.control.layers(baseMaps, overlayMaps, {collapsed: false, position: 'topright'}).addTo(map);
+
+        var routingControl = null;
+
+        var locateControl = L.Control.extend({
+            options: { position: 'topleft' },
+            onAdd: function (map) {
+                var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control leaflet-control-locate');
+                container.innerHTML = '<i class="fas fa-location-arrow"></i>'; 
+                container.title = "Real Time Tracking & Rute";
+                
+                container.onclick = function(){
+                    // Eksekusi lacak lokasi berkelanjutan
+                    map.locate({setView: true, maxZoom: 16, watch: true, enableHighAccuracy: true});
+                }
+                return container;
+            }
+        });
+        map.addControl(new locateControl());
+
+        var userMarker;
+        var userCircle;
+        
+        map.on('locationfound', function(e) {
+            var radius = e.accuracy / 2;
+            
+            if (userMarker) {
+                map.removeLayer(userMarker);
+                map.removeLayer(userCircle);
+            }
+            
+            userCircle = L.circle(e.latlng, {
+                radius: radius,
+                color: '#00d2ff',
+                fillColor: '#00d2ff',
+                fillOpacity: 0.15,
+                weight: 1
+            }).addTo(map);
+            
+            userMarker = L.circleMarker(e.latlng, {
+                color: '#ffffff',
+                fillColor: '#00d2ff',
+                fillOpacity: 1,
+                radius: 8,
+                weight: 3
+            }).addTo(map);
+            
+            // Inisiasi Routing kalau belum ada
+            if (!routingControl) {
+                var matungkasCenter = L.latLng(1.4746, 124.9871);
+
+                routingControl = L.Routing.control({
+                    waypoints: [
+                        e.latlng,
+                        matungkasCenter
+                    ],
+                    routeWhileDragging: false,
+                    fitSelectedRoutes: true,
+                    showAlternatives: false,
+                    lineOptions: {
+                        styles: [{color: '#00d2ff', opacity: 0.9, weight: 6}]
+                    },
+                    createMarker: function(i, wp, nWps) {
+                        if (i === nWps - 1) {
+                            return L.marker(wp.latLng).bindPopup("Pusat Matungkas");
+                        }
+                        return null; 
+                    }
+                }).addTo(map);
+
+                // Update UI pas rute dikalkulasi
+                routingControl.on('routesfound', function(event) {
+                    updateRouteUI(event.routes[0]);
+                });
+            } else {
+                // Update rute dinamis pas user gerak
+                routingControl.spliceWaypoints(0, 1, e.latlng);
+            }
+        });
+
+        // Fungsi kuli nge-render estimasi waktu
+        function updateRouteUI(routeData) {
+            var summary = routeData.summary;
+            var distKm = (summary.totalDistance / 1000).toFixed(1);
+            
+            var timeCar = Math.round((summary.totalDistance / 35000) * 60); 
+            var timeBike = Math.round((summary.totalDistance / 20000) * 60); 
+            var timeWalk = Math.round((summary.totalDistance / 4000) * 60); 
+
+            var infoBox = document.getElementById('info-content');
+            var routeHTML = `
+                <div style="margin-bottom:15px; font-size: 16px;">
+                    <strong style="color:var(--accent);"><i class="fas fa-satellite-dish"></i> Navigasi Real Time Aktif!</strong><br>
+                    Jarak Tempuh Menuju Matungkas: <span style="color:white; font-weight:bold;">${distKm} KM</span>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                    <div style="background: rgba(0, 210, 255, 0.1); padding: 15px; border-radius: 8px; border: 1px solid var(--accent); text-align: center; transition: all 0.3s ease;">
+                        <i class="fas fa-car" style="font-size:28px; color:white; margin-bottom:10px;"></i>
+                        <div style="color:var(--accent); font-size:14px;">Mobil</div>
+                        <strong style="color:white; font-size:18px;">${timeCar} Min</strong>
+                    </div>
+                    <div style="background: rgba(0, 210, 255, 0.1); padding: 15px; border-radius: 8px; border: 1px solid var(--accent); text-align: center; transition: all 0.3s ease;">
+                        <i class="fas fa-motorcycle" style="font-size:28px; color:white; margin-bottom:10px;"></i>
+                        <div style="color:var(--accent); font-size:14px;">Motor</div>
+                        <strong style="color:white; font-size:18px;">${timeBike} Min</strong>
+                    </div>
+                    <div style="background: rgba(0, 210, 255, 0.1); padding: 15px; border-radius: 8px; border: 1px solid var(--accent); text-align: center; transition: all 0.3s ease;">
+                        <i class="fas fa-walking" style="font-size:28px; color:white; margin-bottom:10px;"></i>
+                        <div style="color:var(--accent); font-size:14px;">Jalan Kaki</div>
+                        <strong style="color:white; font-size:18px;">${timeWalk} Min</strong>
+                    </div>
+                </div>
+            `;
+            
+            // Render tanpa kelap-kelip berlebihan
+            if(infoBox.innerHTML.indexOf("Mobil") === -1) {
+                infoBox.style.opacity = 0;
+                setTimeout(function() {
+                    infoBox.innerHTML = routeHTML;
+                    infoBox.style.opacity = 1;
+                }, 200);
+            } else {
+                 infoBox.innerHTML = routeHTML; // Update angka langsung
+            }
+        }
+
+        map.on('locationerror', function(e) {
+            alert("Hancur. Gagal narik data GPS. Pastikan sensor nyala dan browser dikasih ijin lokasi.");
+        });
+
+        </script>        
+    </body>
+</html>
